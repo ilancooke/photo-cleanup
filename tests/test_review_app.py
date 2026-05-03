@@ -2,9 +2,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from photo_dedupe.pipeline import PipelineResult
 from photo_dedupe.report import ImageReportRow
 from photo_dedupe.thumbnails import is_path_inside
-from review_app import AppState, create_app, group_rows_for_review
+from review_app import (
+    AppState,
+    build_review_clusters,
+    build_review_csv,
+    create_app,
+    group_rows_for_review,
+)
 
 
 class ReviewAppTests(unittest.TestCase):
@@ -45,11 +52,56 @@ class ReviewAppTests(unittest.TestCase):
         self.assertIn(b"Photo Dedupe Review", response.data)
         self.assertIn(b"Run Scan", response.data)
 
+    def test_build_review_clusters_applies_delete_override(self) -> None:
+        row = _row(
+            path=Path("image.jpg"),
+            near_duplicate_group="near_0001",
+            recommended_delete=False,
+        )
+        clusters = build_review_clusters([row], {row.path.resolve(): True})
+
+        image = clusters[0][1][0]
+
+        self.assertTrue(image.final_delete)
+        self.assertEqual(image.badge_text, "Manual delete")
+
+    def test_build_review_csv_includes_manual_and_final_delete_columns(self) -> None:
+        row = _row(path=Path("image.jpg"), recommended_delete=True)
+
+        csv_text = build_review_csv([row], {row.path.resolve(): False})
+
+        self.assertIn("manual_delete_override", csv_text)
+        self.assertIn("final_delete", csv_text)
+        self.assertIn(",keep,,", csv_text)
+
+    def test_toggle_delete_endpoint_flips_effective_delete_state(self) -> None:
+        row = _row(path=Path("image.jpg"), recommended_delete=False)
+        state = AppState(
+            result=PipelineResult(
+                metadata=[],
+                rows=[row],
+                exact_duplicate_group_count=0,
+                near_duplicate_group_count=1,
+            )
+        )
+        app = create_app(state=state)
+        app.testing = True
+
+        response = app.test_client().post(
+            "/toggle-delete",
+            data={"path": str(row.path.resolve())},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json["final_delete"])
+        self.assertEqual(response.json["manual_delete_override"], "delete")
+
 
 def _row(
     path: Path,
     exact_duplicate_group: str = "",
     near_duplicate_group: str = "",
+    recommended_delete: bool = False,
 ) -> ImageReportRow:
     return ImageReportRow(
         path=path,
@@ -68,7 +120,7 @@ def _row(
         brightness=0.5,
         exposure_score=1.0,
         quality_score=1.0,
-        recommended_delete=False,
+        recommended_delete=recommended_delete,
         error=None,
     )
 

@@ -141,10 +141,16 @@ main {
   background: #ffffff;
   border: 2px solid #dfe3da;
   border-radius: 8px;
+  cursor: pointer;
   display: grid;
   gap: 9px;
   min-width: 0;
   padding: 8px;
+}
+
+.thumb-card:focus-visible {
+  outline: 3px solid #5c88c4;
+  outline-offset: 2px;
 }
 
 .thumb-card.delete-recommended {

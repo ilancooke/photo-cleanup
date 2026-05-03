@@ -90,8 +90,16 @@ Defaults:
 - resolution: `0.35`
 - exposure: `0.15`
 
-The CSV column `recommended_delete` is the user-facing recommendation. Do not
-reintroduce `recommended_keep` unless the user explicitly changes direction.
+The CSV column `recommended_delete` is the automatic pipeline recommendation.
+Do not reintroduce `recommended_keep` unless the user explicitly changes
+direction.
+
+The GUI supports manual delete overrides by clicking thumbnail cards. Preserve
+the distinction between:
+
+- `recommended_delete`: automatic pipeline recommendation
+- `manual_delete_override`: GUI user choice, either `delete`, `keep`, or blank
+- `final_delete`: effective delete list after applying overrides
 
 ## GUI Standards
 
@@ -102,7 +110,8 @@ Keep it read-only. It may:
 - scan directories
 - generate thumbnails in `.thumbnail_cache/`
 - export CSV
-- show red borders for `recommended_delete`
+- show red borders for the effective `final_delete` state
+- let users click thumbnails to override final delete state
 
 It must not:
 
@@ -115,8 +124,8 @@ Use `photo_dedupe/thumbnails.py` for thumbnail safety and cache behavior.
 
 Visual convention:
 
-- red border: recommended delete
-- green border: top-quality image in cluster
+- red border: final delete
+- green border: final keep
 
 ## Implementation Standards
 

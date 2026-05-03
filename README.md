@@ -60,6 +60,11 @@ The CSV includes:
 `recommended_delete=yes` means the image is in a duplicate or near-duplicate
 cluster and was not the top-quality image in that cluster.
 
+The GUI CSV export also includes:
+
+- `manual_delete_override`
+- `final_delete`
+
 ## GUI Usage
 
 Start the local Flask review app:
@@ -74,9 +79,12 @@ Open:
 http://127.0.0.1:5000
 ```
 
-Click **Run Scan** to review clusters. Thumbnails with red borders are
-recommended deletion candidates. The top-quality image in each cluster has a
-green border. The GUI also provides a CSV download.
+Click **Run Scan** to review clusters. Thumbnails with red borders are in the
+final delete list. Thumbnails with green borders are currently kept.
+
+Click a thumbnail to add or remove it from the final delete list. Manual
+changes update the border immediately. The GUI CSV download includes the
+automatic recommendation, the manual override, and the final delete state.
 
 ## Key Parameters
 

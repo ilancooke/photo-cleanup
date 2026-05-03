@@ -48,26 +48,32 @@
         <p>
           Scanned <strong>{{ state.result.metadata|length }}</strong> images.
           Found <strong>{{ clusters|length }}</strong> review clusters and
-          <strong>{{ state.result.rows|delete_count }}</strong> delete recommendations.
+          <strong id="total-delete-count">{{ total_delete_count }}</strong> delete selections.
         </p>
         <a class="download-link" href="{{ url_for('report_csv') }}">Download CSV</a>
       </section>
 
-      {% for cluster_id, rows in clusters %}
+      {% for cluster_id, images in clusters %}
         <section class="cluster">
           <div class="cluster-header">
             <h2>{{ cluster_id }}</h2>
-            <span>{{ rows|length }} images, {{ rows|delete_count }} recommended deletes</span>
+            <span>
+              {{ images|length }} images,
+              <strong data-cluster-delete-count="{{ cluster_id }}">{{ images|delete_count }}</strong>
+              delete selections
+            </span>
           </div>
           <div class="thumb-grid">
-            {% for row in rows %}
-              <article class="thumb-card {{ 'delete-recommended' if row.recommended_delete else 'keep-candidate' }}">
+            {% for image in images %}
+              {% set row = image.row %}
+              <article
+                class="thumb-card {{ image.card_class }}"
+                data-path="{{ row.path.resolve() }}"
+                role="button"
+                tabindex="0"
+              >
                 <img src="{{ url_for('thumbnail', path=row.path.resolve()) }}" alt="">
-                {% if row.recommended_delete %}
-                  <span class="badge delete">Recommended delete</span>
-                {% else %}
-                  <span class="badge keep">Top quality</span>
-                {% endif %}
+                <span class="badge {{ image.badge_class }}">{{ image.badge_text }}</span>
                 <div class="filename">{{ row.path.name }}</div>
                 <div class="meta">
                   <span>score {{ row.quality_score|format_optional_float }}</span>
@@ -90,5 +96,48 @@
       </section>
     {% endif %}
   </main>
+  <script>
+    async function toggleCard(card) {
+      const response = await fetch("{{ url_for('toggle_delete') }}", {
+        method: "POST",
+        headers: {"Content-Type": "application/x-www-form-urlencoded"},
+        body: new URLSearchParams({path: card.dataset.path})
+      });
+
+      if (!response.ok) {
+        return;
+      }
+
+      const data = await response.json();
+      const badge = card.querySelector(".badge");
+      card.classList.toggle("delete-recommended", data.final_delete);
+      card.classList.toggle("keep-candidate", !data.final_delete);
+      badge.classList.toggle("delete", data.badge_class === "delete");
+      badge.classList.toggle("keep", data.badge_class === "keep");
+      badge.textContent = data.badge_text;
+
+      const total = document.querySelector("#total-delete-count");
+      if (total) {
+        total.textContent = data.total_delete_count;
+      }
+
+      for (const [clusterId, count] of Object.entries(data.cluster_delete_counts)) {
+        const element = document.querySelector(`[data-cluster-delete-count="${clusterId}"]`);
+        if (element) {
+          element.textContent = count;
+        }
+      }
+    }
+
+    document.querySelectorAll(".thumb-card").forEach((card) => {
+      card.addEventListener("click", () => toggleCard(card));
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          toggleCard(card);
+        }
+      });
+    });
+  </script>
 </body>
 </html>
