@@ -1,0 +1,11 @@
+Pillow==12.2.0
+
+# Optional: install this to decode HEIC/HEIF files through Pillow.
+pillow-heif==1.3.0
+
+# Needed for the upcoming quality scoring phase.
+numpy==2.4.4
+opencv-python==4.13.0.92
+
+# Local thumbnail review GUI.
+Flask==3.1.3
