@@ -121,6 +121,16 @@ def _row(
         exposure_score=1.0,
         quality_score=1.0,
         recommended_delete=recommended_delete,
+        nearest_neighbor_path=None,
+        nearest_neighbor_distance=None,
+        distance_to_cluster_medoid=None,
+        distance_to_best_quality=None,
+        cluster_edge_count=None,
+        cluster_min_pair_distance=None,
+        cluster_max_pair_distance=None,
+        cluster_avg_pair_distance=None,
+        cluster_medoid_path=None,
+        cluster_best_quality_path=None,
         error=None,
     )
 

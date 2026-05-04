@@ -40,6 +40,7 @@ class AppState:
 
     input_dir: Path | None = None
     threshold: int = 20
+    candidate_window: int = 0
     hash_size: int = 8
     sharpness_weight: float = 0.5
     resolution_weight: float = 0.35
@@ -137,6 +138,7 @@ def create_app(
                 input_dir=current_state.input_dir,
                 output=current_state.report_path,
                 phash_threshold=current_state.threshold,
+                candidate_window=current_state.candidate_window,
                 hash_size=current_state.hash_size,
                 weights=QualityWeights(
                     sharpness=current_state.sharpness_weight,
@@ -247,6 +249,9 @@ def update_state_from_form(state: AppState, form: object) -> None:
     """Parse scan form fields into app state."""
     state.input_dir = Path(_form_value(form, "input_dir", "")).expanduser().resolve()
     state.threshold = int(_form_value(form, "threshold", str(state.threshold)))
+    state.candidate_window = int(
+        _form_value(form, "candidate_window", str(state.candidate_window))
+    )
     state.hash_size = int(_form_value(form, "hash_size", str(state.hash_size)))
     state.sharpness_weight = float(
         _form_value(form, "sharpness_weight", str(state.sharpness_weight))
@@ -352,6 +357,16 @@ def build_review_csv(
         "exposure_score",
         "quality_score",
         "recommended_delete",
+        "nearest_neighbor_path",
+        "nearest_neighbor_distance",
+        "distance_to_cluster_medoid",
+        "distance_to_best_quality",
+        "cluster_edge_count",
+        "cluster_min_pair_distance",
+        "cluster_max_pair_distance",
+        "cluster_avg_pair_distance",
+        "cluster_medoid_path",
+        "cluster_best_quality_path",
         "manual_delete_override",
         "final_delete",
         "error",
@@ -380,6 +395,30 @@ def build_review_csv(
                 "exposure_score": format_optional_float(row.exposure_score),
                 "quality_score": format_optional_float(row.quality_score),
                 "recommended_delete": "yes" if row.recommended_delete else "",
+                "nearest_neighbor_path": _format_path(row.nearest_neighbor_path),
+                "nearest_neighbor_distance": _format_optional_int(
+                    row.nearest_neighbor_distance
+                ),
+                "distance_to_cluster_medoid": _format_optional_int(
+                    row.distance_to_cluster_medoid
+                ),
+                "distance_to_best_quality": _format_optional_int(
+                    row.distance_to_best_quality
+                ),
+                "cluster_edge_count": _format_optional_int(row.cluster_edge_count),
+                "cluster_min_pair_distance": _format_optional_int(
+                    row.cluster_min_pair_distance
+                ),
+                "cluster_max_pair_distance": _format_optional_int(
+                    row.cluster_max_pair_distance
+                ),
+                "cluster_avg_pair_distance": format_optional_float(
+                    row.cluster_avg_pair_distance
+                ),
+                "cluster_medoid_path": _format_path(row.cluster_medoid_path),
+                "cluster_best_quality_path": _format_path(
+                    row.cluster_best_quality_path
+                ),
                 "manual_delete_override": _manual_override_text(override),
                 "final_delete": "yes" if effective_delete(row, delete_overrides) else "",
                 "error": row.error or "",
@@ -409,6 +448,18 @@ def _manual_override_text(value: bool | None) -> str:
     if value is False:
         return "keep"
     return ""
+
+
+def _format_path(value: Path | None) -> str:
+    if value is None:
+        return ""
+    return str(value)
+
+
+def _format_optional_int(value: int | None) -> str:
+    if value is None:
+        return ""
+    return str(value)
 
 
 def _state(app: Flask) -> AppState:

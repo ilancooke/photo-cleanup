@@ -6,4 +6,5 @@ __pycache__/
 .venv/
 .thumbnail_cache/
 test_images/
+test_outputs/
 *.csv

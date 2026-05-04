@@ -5,10 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from .diagnostics import build_similarity_diagnostics, write_edge_report
 from .grouping import (
     component_membership_by_path,
     connected_components,
-    near_duplicate_components,
+    near_duplicate_graph,
 )
 from .hashing import group_hashes_by_digest, phash_file, phash_hex, sha256_file
 from .ingest import ImageMetadata, scan_images
@@ -32,6 +33,8 @@ def run_pipeline(
     phash_threshold: int,
     hash_size: int,
     weights: QualityWeights,
+    edge_output: Path | None = None,
+    candidate_window: int = 0,
 ) -> PipelineResult:
     """Scan an image directory and optionally write a CSV report."""
     if not input_dir.exists() or not input_dir.is_dir():
@@ -40,6 +43,8 @@ def run_pipeline(
         raise ValueError("pHash threshold must be non-negative.")
     if hash_size < 2:
         raise ValueError("hash size must be at least 2.")
+    if candidate_window < 0:
+        raise ValueError("candidate window must be non-negative.")
     if min(weights.sharpness, weights.resolution, weights.exposure) < 0:
         raise ValueError("Quality score weights must be non-negative.")
 
@@ -67,10 +72,12 @@ def run_pipeline(
             )
 
     sha256_groups = group_hashes_by_digest(sha256_by_path)
-    near_duplicate_groups = near_duplicate_components(
+    near_graph = near_duplicate_graph(
         phash_int_by_path,
         threshold=phash_threshold,
+        candidate_window=candidate_window,
     )
+    near_duplicate_groups = near_graph.components
     near_duplicate_membership = component_membership_by_path(
         near_duplicate_groups,
         prefix="near",
@@ -81,6 +88,12 @@ def run_pipeline(
         if item.error is None
     }
     quality_scores = score_images(paths, dimensions_by_path, weights=weights)
+    image_diagnostics, cluster_diagnostics = build_similarity_diagnostics(
+        near_duplicate_groups,
+        near_graph.edges,
+        phash_int_by_path,
+        quality_scores,
+    )
     exact_duplicate_groups = [
         sorted(group, key=str)
         for group in sha256_groups.values()
@@ -102,10 +115,14 @@ def run_pipeline(
         near_duplicate_membership,
         quality_scores,
         delete_recommendations,
+        image_diagnostics,
+        cluster_diagnostics,
     )
 
     if output is not None:
         write_csv_report(output, rows)
+    if edge_output is not None:
+        write_edge_report(edge_output, near_graph.edges, near_duplicate_membership)
 
     return PipelineResult(
         metadata=metadata,

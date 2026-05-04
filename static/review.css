@@ -33,7 +33,7 @@ input {
   align-items: end;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(260px, 1fr) 130px 105px 105px 105px 105px auto;
+  grid-template-columns: minmax(260px, 1fr) repeat(6, 105px) auto;
 }
 
 .field {

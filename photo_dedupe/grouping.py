@@ -3,9 +3,27 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from .hashing import hamming_distance
+
+
+@dataclass(frozen=True)
+class SimilarityEdge:
+    """One direct pHash similarity edge between two images."""
+
+    left: Path
+    right: Path
+    distance: int
+
+
+@dataclass(frozen=True)
+class NearDuplicateGraph:
+    """Near-duplicate graph output."""
+
+    components: list[list[Path]]
+    edges: list[SimilarityEdge]
 
 
 def connected_components(adjacency: Mapping[Path, Iterable[Path]]) -> list[list[Path]]:
@@ -39,26 +57,64 @@ def connected_components(adjacency: Mapping[Path, Iterable[Path]]) -> list[list[
 def near_duplicate_components(
     phash_by_path: dict[Path, int],
     threshold: int,
+    candidate_window: int = 0,
 ) -> list[list[Path]]:
     """Group images whose pHashes are connected within a Hamming threshold."""
+    return near_duplicate_graph(
+        phash_by_path,
+        threshold,
+        candidate_window=candidate_window,
+    ).components
+
+
+def near_duplicate_graph(
+    phash_by_path: dict[Path, int],
+    threshold: int,
+    candidate_window: int = 0,
+) -> NearDuplicateGraph:
+    """Build a pHash graph and return clustered components plus direct edges."""
     if threshold < 0:
         raise ValueError("threshold must be non-negative")
+    if candidate_window < 0:
+        raise ValueError("candidate_window must be non-negative")
 
-    paths = sorted(phash_by_path, key=str)
+    paths = sorted(phash_by_path, key=_filename_sort_key)
     adjacency: dict[Path, set[Path]] = {path: set() for path in paths}
+    edges: list[SimilarityEdge] = []
 
     for index, left in enumerate(paths):
-        for right in paths[index + 1 :]:
+        for right in _candidate_neighbors(paths, index, candidate_window):
             distance = hamming_distance(phash_by_path[left], phash_by_path[right])
             if distance <= threshold:
                 adjacency[left].add(right)
                 adjacency[right].add(left)
+                edges.append(SimilarityEdge(left=left, right=right, distance=distance))
 
-    return [
+    components = [
         component
         for component in connected_components(adjacency)
         if len(component) > 1
     ]
+
+    return NearDuplicateGraph(components=components, edges=edges)
+
+
+def _candidate_neighbors(
+    paths: list[Path],
+    index: int,
+    candidate_window: int,
+) -> list[Path]:
+    """Return later paths to compare for all-pairs or local-window mode."""
+    if candidate_window == 0:
+        return paths[index + 1 :]
+
+    end = min(len(paths), index + candidate_window + 1)
+    return paths[index + 1 : end]
+
+
+def _filename_sort_key(path: Path) -> tuple[str, str]:
+    """Sort candidates by filename, then full path for deterministic ties."""
+    return (path.name.lower(), str(path))
 
 
 def component_membership_by_path(

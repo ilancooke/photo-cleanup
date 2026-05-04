@@ -54,7 +54,25 @@ Compile-check:
 Run the CLI on the sample images:
 
 ```bash
-.venv/bin/python main.py --input_dir test_images --output test_report.csv --phash-threshold 20
+.venv/bin/python main.py --input_dir test_images --phash-threshold 20
+```
+
+Run the CLI with direct-edge diagnostics:
+
+```bash
+.venv/bin/python main.py --input_dir test_images --phash-threshold 20 --edge-output
+```
+
+Run the filename-window connected-components experiment:
+
+```bash
+.venv/bin/python main.py --input_dir test_images --phash-threshold 18 --candidate-window 10 --edge-output
+```
+
+Explain why two images are in the same connected component:
+
+```bash
+.venv/bin/python explain_path.py --edges test_outputs/edges.csv --cluster near_0001 test_images/1c.jpeg test_images/1b.jpeg
 ```
 
 Run the GUI:
@@ -74,6 +92,12 @@ http://127.0.0.1:5000
 `pHash threshold` controls grouping only. It is the maximum Hamming distance
 between two pHashes before adding a graph edge. With default `hash_size=8`, the
 range is `0..63`. The current sample set works well at `20`.
+
+`candidate_window` controls candidate generation before graph edges are added.
+The current implementation sorts by filename and compares each image only to the
+next `N` filenames. `0` means all-pairs comparison, which is the original
+behavior. This option exists to test local connected components for iPhone-style
+filename sequences.
 
 Quality weights control ranking inside a cluster only:
 
@@ -100,6 +124,23 @@ the distinction between:
 - `recommended_delete`: automatic pipeline recommendation
 - `manual_delete_override`: GUI user choice, either `delete`, `keep`, or blank
 - `final_delete`: effective delete list after applying overrides
+
+Similarity diagnostics are intentionally part of the main CSV. Preserve these
+fields unless the user asks to remove them:
+
+- `nearest_neighbor_path`
+- `nearest_neighbor_distance`
+- `distance_to_cluster_medoid`
+- `distance_to_best_quality`
+- `cluster_edge_count`
+- `cluster_min_pair_distance`
+- `cluster_max_pair_distance`
+- `cluster_avg_pair_distance`
+- `cluster_medoid_path`
+- `cluster_best_quality_path`
+
+Use `--edge-output` when investigating false positives or giant connected
+components. It writes direct pHash graph edges with `phash_distance`.
 
 ## GUI Standards
 
@@ -153,6 +194,6 @@ This repo may contain generated files during local runs:
 
 - `.review_report.csv`
 - `.thumbnail_cache/`
-- `test_report.csv`
+- `test_outputs/`
 
 They are ignored by git and should not be treated as source.

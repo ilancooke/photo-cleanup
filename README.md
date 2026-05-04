@@ -40,13 +40,41 @@ If the venv already exists, just install or refresh dependencies:
 Run the read-only CSV pipeline:
 
 ```bash
-.venv/bin/python main.py --input_dir test_images --output test_report.csv --phash-threshold 20
+.venv/bin/python main.py --input_dir test_images --phash-threshold 20
 ```
 
 For another directory:
 
 ```bash
-.venv/bin/python main.py --input_dir /path/to/photos --output report.csv --phash-threshold 20
+.venv/bin/python main.py --input_dir /path/to/photos --phash-threshold 20
+```
+
+By default, the CLI writes:
+
+```text
+test_outputs/report.csv
+```
+
+To experiment with local connected components, compare only nearby filenames:
+
+```bash
+.venv/bin/python main.py --input_dir /path/to/photos --phash-threshold 18 --candidate-window 10 --edge-output
+```
+
+`--candidate-window 10` means each image is compared only with the next 10
+images in filename order. The default `0` keeps the original all-pairs behavior.
+
+To debug how near-duplicate clusters were formed, also write the direct pHash
+edge list:
+
+```bash
+.venv/bin/python main.py --input_dir /path/to/photos --phash-threshold 18 --edge-output
+```
+
+When `--edge-output` is provided without a path, the CLI writes:
+
+```text
+test_outputs/edges.csv
 ```
 
 The CSV includes:
@@ -56,6 +84,8 @@ The CSV includes:
 - pHash near-duplicate grouping
 - quality metrics
 - `recommended_delete`
+- similarity diagnostics, including nearest-neighbor distance and cluster
+  pair-distance spread
 
 `recommended_delete=yes` means the image is in a duplicate or near-duplicate
 cluster and was not the top-quality image in that cluster.
@@ -64,6 +94,28 @@ The GUI CSV export also includes:
 
 - `manual_delete_override`
 - `final_delete`
+
+The optional edge CSV includes one row for each direct pair that satisfied the
+pHash threshold:
+
+```text
+near_duplicate_group,left_path,right_path,phash_distance
+```
+
+To explain why two images ended up in the same connected component, print the
+shortest chain of direct edges between them:
+
+```bash
+.venv/bin/python explain_path.py --edges test_outputs/edges.csv --cluster near_0001 test_images/1c.jpeg test_images/1b.jpeg
+```
+
+Example output:
+
+```text
+test_images/1c.jpeg
+  --17--> test_images/1d.jpeg
+  --14--> test_images/1b.jpeg
+```
 
 ## GUI Usage
 
@@ -103,6 +155,30 @@ Practical starting points:
 - `11-18`: forgiving
 - `20`: currently works well for the included `test_images`
 - `25+`: likely loose for real dedupe
+
+For large libraries, connected components can drift: image A can be close to B,
+B close to C, and so on, even if A and Z are not similar. The main CSV includes
+diagnostic columns to expose this:
+
+- `nearest_neighbor_distance`: closest image distance inside the cluster
+- `distance_to_cluster_medoid`: distance from this image to the cluster medoid
+- `distance_to_best_quality`: distance from this image to the top-quality image
+- `cluster_edge_count`: number of direct pHash edges in the cluster
+- `cluster_min_pair_distance`
+- `cluster_max_pair_distance`
+- `cluster_avg_pair_distance`
+- `cluster_medoid_path`
+- `cluster_best_quality_path`
+
+For a two-image cluster, `nearest_neighbor_distance`,
+`cluster_min_pair_distance`, and `cluster_max_pair_distance` should all show the
+actual pHash distance between the pair. If that distance is below the threshold
+but the images are unrelated, pHash produced a false positive. If it is above
+the threshold, that suggests a grouping/reporting bug.
+
+`--candidate-window` is the first mitigation to try when large connected
+components drift across unrelated images. It limits possible edges to nearby
+filenames before connected components are computed.
 
 ### Quality Weights
 
@@ -162,7 +238,7 @@ Compile-check Python files:
 Run the sample pipeline:
 
 ```bash
-.venv/bin/python main.py --input_dir test_images --output test_report.csv --phash-threshold 20
+.venv/bin/python main.py --input_dir test_images --phash-threshold 20
 ```
 
 ## Safety

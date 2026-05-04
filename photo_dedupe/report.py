@@ -6,6 +6,7 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 
+from .diagnostics import ClusterSimilarityDiagnostics, ImageSimilarityDiagnostics
 from .ingest import ImageMetadata
 from .scoring import QualityMetrics
 
@@ -31,6 +32,16 @@ class ImageReportRow:
     exposure_score: float | None
     quality_score: float | None
     recommended_delete: bool
+    nearest_neighbor_path: Path | None
+    nearest_neighbor_distance: int | None
+    distance_to_cluster_medoid: int | None
+    distance_to_best_quality: int | None
+    cluster_edge_count: int | None
+    cluster_min_pair_distance: int | None
+    cluster_max_pair_distance: int | None
+    cluster_avg_pair_distance: float | None
+    cluster_medoid_path: Path | None
+    cluster_best_quality_path: Path | None
     error: str | None
 
 
@@ -56,6 +67,16 @@ def write_csv_report(output_path: Path, rows: list[ImageReportRow]) -> None:
         "exposure_score",
         "quality_score",
         "recommended_delete",
+        "nearest_neighbor_path",
+        "nearest_neighbor_distance",
+        "distance_to_cluster_medoid",
+        "distance_to_best_quality",
+        "cluster_edge_count",
+        "cluster_min_pair_distance",
+        "cluster_max_pair_distance",
+        "cluster_avg_pair_distance",
+        "cluster_medoid_path",
+        "cluster_best_quality_path",
         "error",
     ]
 
@@ -83,6 +104,30 @@ def write_csv_report(output_path: Path, rows: list[ImageReportRow]) -> None:
                     "exposure_score": _format_float(row.exposure_score),
                     "quality_score": _format_float(row.quality_score),
                     "recommended_delete": "yes" if row.recommended_delete else "",
+                    "nearest_neighbor_path": _format_path(row.nearest_neighbor_path),
+                    "nearest_neighbor_distance": _format_int(
+                        row.nearest_neighbor_distance
+                    ),
+                    "distance_to_cluster_medoid": _format_int(
+                        row.distance_to_cluster_medoid
+                    ),
+                    "distance_to_best_quality": _format_int(
+                        row.distance_to_best_quality
+                    ),
+                    "cluster_edge_count": _format_int(row.cluster_edge_count),
+                    "cluster_min_pair_distance": _format_int(
+                        row.cluster_min_pair_distance
+                    ),
+                    "cluster_max_pair_distance": _format_int(
+                        row.cluster_max_pair_distance
+                    ),
+                    "cluster_avg_pair_distance": _format_float(
+                        row.cluster_avg_pair_distance
+                    ),
+                    "cluster_medoid_path": _format_path(row.cluster_medoid_path),
+                    "cluster_best_quality_path": _format_path(
+                        row.cluster_best_quality_path
+                    ),
                     "error": row.error or "",
                 }
             )
@@ -96,6 +141,8 @@ def build_report_rows(
     near_duplicate_groups: dict[Path, tuple[str, int]],
     quality_scores: dict[Path, QualityMetrics],
     delete_recommendations: dict[Path, bool],
+    image_diagnostics: dict[Path, ImageSimilarityDiagnostics] | None = None,
+    cluster_diagnostics: dict[str, ClusterSimilarityDiagnostics] | None = None,
 ) -> list[ImageReportRow]:
     """Combine ingestion and hashing results into CSV rows."""
     rows: list[ImageReportRow] = []
@@ -110,6 +157,8 @@ def build_report_rows(
             ("", 0),
         )
         quality = quality_scores.get(item.path)
+        image_similarity = (image_diagnostics or {}).get(item.path)
+        cluster_similarity = (cluster_diagnostics or {}).get(near_duplicate_group)
         timestamp = item.timestamp.isoformat(sep=" ") if item.timestamp else ""
 
         rows.append(
@@ -131,6 +180,48 @@ def build_report_rows(
                 exposure_score=quality.exposure_score if quality else None,
                 quality_score=quality.quality_score if quality else None,
                 recommended_delete=delete_recommendations.get(item.path, False),
+                nearest_neighbor_path=(
+                    image_similarity.nearest_neighbor_path if image_similarity else None
+                ),
+                nearest_neighbor_distance=(
+                    image_similarity.nearest_neighbor_distance
+                    if image_similarity
+                    else None
+                ),
+                distance_to_cluster_medoid=(
+                    image_similarity.distance_to_cluster_medoid
+                    if image_similarity
+                    else None
+                ),
+                distance_to_best_quality=(
+                    image_similarity.distance_to_best_quality
+                    if image_similarity
+                    else None
+                ),
+                cluster_edge_count=(
+                    cluster_similarity.edge_count if cluster_similarity else None
+                ),
+                cluster_min_pair_distance=(
+                    cluster_similarity.min_pair_distance
+                    if cluster_similarity
+                    else None
+                ),
+                cluster_max_pair_distance=(
+                    cluster_similarity.max_pair_distance
+                    if cluster_similarity
+                    else None
+                ),
+                cluster_avg_pair_distance=(
+                    cluster_similarity.avg_pair_distance
+                    if cluster_similarity
+                    else None
+                ),
+                cluster_medoid_path=(
+                    cluster_similarity.medoid_path if cluster_similarity else None
+                ),
+                cluster_best_quality_path=(
+                    cluster_similarity.best_quality_path if cluster_similarity else None
+                ),
                 error=item.error,
             )
         )
@@ -143,3 +234,15 @@ def _format_float(value: float | None) -> str:
     if value is None:
         return ""
     return f"{value:.4f}"
+
+
+def _format_path(value: Path | None) -> str:
+    if value is None:
+        return ""
+    return str(value)
+
+
+def _format_int(value: int | None) -> str:
+    if value is None:
+        return ""
+    return str(value)
